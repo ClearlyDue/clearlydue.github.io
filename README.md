@@ -1,11 +1,11 @@
 # clearlydue.com
 
-Public site of ClearlyDue: the design-partner (pilot programme) page, published with GitHub Pages.
+Public site of ClearlyDue, published with GitHub Pages: the full website with free sign-up at `/`, and the design-partner (pilot programme) page at `/pilot/`.
 `clearlydue.es` and `www.clearlydue.es` send visitors here (repository `ClearlyDue/clearlydue-es`).
 
 ## Files
-- `index.html` and `i18n/`: the pilot page, built from the browser edition (`node build.js`, folder `dist-web`). English and Spanish are inside the page; each other language (48) is a file in `i18n/` loaded only when chosen, so the page is about 470 KB instead of 2.6 MB. Version 1.4.0, Notion-style design (27 Nov 2026).
-- `robots.txt`, `sitemap.xml`: tell search engines what to index. The sitemap lists one address per language (`/?lang=fr` and so on) with `hreflang` alternates.
+- `index.html`, `pilot/index.html` and `i18n/`: built from the browser edition (`node build.js`, folder `dist-web`). English and Spanish are inside each page; each other language (48) is a file in `i18n/` loaded only when chosen. Version 1.5.0 (28 Nov 2026): no demo entry; every account starts with a 30-day free trial of Growth (Firm for accounting firms), no card, then stays on the Free plan (up to 5 open invoices) until a paid plan is chosen; paid plans open once ClearlyDue is registered as a company. Account and invoices stay in the visitor's browser.
+- `robots.txt`, `sitemap.xml`: tell search engines what to index. The sitemap lists one address per language for `/` and `/pilot/` (`?lang=fr` and so on) with `hreflang` alternates; regenerate it with `python3 scripts/make_sitemap.py`.
 - `og-image.png`, `icon-512.png`, `apple-touch-icon.png`, `favicon-32.png`: images for link previews and icons.
 - `404.html`: page for unknown addresses.
 - `<32 hex characters>.txt`: IndexNow key file (proves to search engines that this site sends the notifications).
