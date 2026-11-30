@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ClearlyDue</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<style>body{font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:#0B1F3A;color:#fff;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}</style>
+</head>
+<body>
+<p>ClearlyDue …</p>
+<script>
+/* Landing page for the Gmail / Outlook sign-in. It hands the answer from Google or Microsoft to the ClearlyDue page
+   that started the sign-in (same site, same tab) and goes straight back there. Nothing is sent anywhere from here. */
+(function () {
+  var back = '/#app/settings';
+  try {
+    var o = JSON.parse(sessionStorage.getItem('clearlydue.oauth') || 'null'), r = {};
+    [new URLSearchParams(location.search), new URLSearchParams(location.hash.slice(1))].forEach(function (p) { p.forEach(function (v, k) { r[k] = v; }); });
+    if (o) { o.result = r; sessionStorage.setItem('clearlydue.oauth', JSON.stringify(o)); if (typeof o.back === 'string' && /^\/(?![\/\\])/.test(o.back)) back = o.back; }
+  } catch (e) { /* storage blocked: go back without an answer */ }
+  location.replace(back);
+})();
+</script>
+</body>
+</html>
