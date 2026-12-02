@@ -86,6 +86,8 @@ for u in locs:
     if not os.path.exists(local(u)): err('sitemap.xml', f'{u} has no file')
 rb = os.path.join(ROOT, 'robots.txt')
 if not os.path.exists(rb) or 'Sitemap: https://clearlydue.com/sitemap.xml' not in open(rb).read(): err('robots.txt', 'missing or without the sitemap line')
+if os.path.exists(os.path.join(ROOT, '.git')) and not [f for f in os.listdir(ROOT) if re.fullmatch(r'[0-9a-f]{32}\.txt', f)]: err('IndexNow', 'key file (32 hex characters .txt) missing')
+if os.path.exists(os.path.join(ROOT, '.git')) and not os.path.exists(os.path.join(ROOT, 'googled157c10a789465ea.html')): err('Search Console', 'verification file googled157c10a789465ea.html missing')
 for f in ['llms.txt', 'manifest.webmanifest', 'favicon.svg', 'icon-512.png', '404.html']:
     if not os.path.exists(os.path.join(ROOT, f)): err(f, 'missing')
 print(f'Checked {len(pages)} HTML files, {len(locs)} sitemap addresses: {len(errors)} errors, {len(warnings)} warnings')

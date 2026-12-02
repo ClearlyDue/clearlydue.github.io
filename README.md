@@ -3,7 +3,7 @@
 Public site of **ClearlyDue**: the payment tracker for tutors, teachers and coaches ("who has paid this month").
 Published with GitHub Pages from this repository. `clearlydue.es` and `www.clearlydue.es` send visitors here (repository `ClearlyDue/clearlydue-es`).
 
-## What is here (version 2.0, 2 December 2026)
+## What is here (version 2.0.1, 2 December 2026)
 - Static pages in seven languages, one folder per language: English at `/`, Spanish `/es/`, Catalan `/ca/`, French `/fr/`, Italian `/it/`, Portuguese `/pt/`, German `/de/`.
   Each language has a home page, four profession pages (tutors, music teachers, language teachers, coaches and trainers) and a founding-members page. Privacy and terms pages exist in English, Spanish and Catalan.
 - `/app/`: the app (sign up, monthly board, reminders, receipts, statement matching, summary, settings). Everything a teacher enters is stored in their own browser (`localStorage`, key `clearlydue.v2`); ClearlyDue has no server holding students' data. The page is `noindex`.
