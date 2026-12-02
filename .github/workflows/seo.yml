@@ -9,8 +9,16 @@ permissions:
   contents: read
   issues: write
 jobs:
-  notify-search-engines:
+  quality-gate:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check every page (titles, descriptions, h1, canonical, hreflang, structured data, links, sitemap)
+        run: python3 scripts/check_site.py . | tee check.txt
+      - run: cat check.txt >> "$GITHUB_STEP_SUMMARY"
+  notify-search-engines:
+    needs: quality-gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,11 +34,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Lighthouse on the live site (mobile)
+      - name: Lighthouse on the English and Spanish home pages and one profession page (mobile)
         continue-on-error: true
-        run: npx --yes lighthouse@12 https://clearlydue.com/ --quiet --chrome-flags="--headless=new --no-sandbox" --output=json --output-path=lh.json --only-categories=performance,accessibility,best-practices,seo
+        run: |
+          for u in "home https://clearlydue.com/" "es https://clearlydue.com/es/" "tutors https://clearlydue.com/for-tutors/"; do
+            set -- $u
+            npx --yes lighthouse@12 "$2" --quiet --chrome-flags="--headless=new --no-sandbox" --output=json --output-path="lh-$1.json" --only-categories=performance,accessibility,best-practices,seo || true
+          done
       - name: Live checks and report
-        run: python3 scripts/seo_audit.py lh.json > report.md
+        run: python3 scripts/seo_audit.py > report.md
       - name: Open the report as a GitHub issue
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,27 @@
+# ClearlyDue
+
+> See who has paid this month, send friendly WhatsApp reminders in one tap and keep packs and receipts in order. Free during early access.
+
+ClearlyDue is a payment tracker for private tutors, music and language teachers, coaches and personal trainers. It shows who has paid this month, records payments (cash, bank transfer, Bizum, card), opens friendly reminders in WhatsApp, SMS or email for the user to send, issues payment receipts (not invoices), matches bank statement lines to students with simple rules, and exports a yearly CSV. Data is stored in the user's browser; ClearlyDue has no server holding students' data. Languages: English, Spanish, Catalan, French, Italian, Portuguese, German. Free during early access; planned plans: Free (up to 10 students), Pro (about €6/month), Studio (about €19/month). Made in Barcelona.
+
+## Pages
+- [/](https://clearlydue.com/)
+- [/for-tutors/](https://clearlydue.com/for-tutors/)
+- [/for-music-teachers/](https://clearlydue.com/for-music-teachers/)
+- [/for-language-teachers/](https://clearlydue.com/for-language-teachers/)
+- [/for-coaches-and-trainers/](https://clearlydue.com/for-coaches-and-trainers/)
+- [/founding-members/](https://clearlydue.com/founding-members/)
+- [/privacy/](https://clearlydue.com/privacy/)
+- [/terms/](https://clearlydue.com/terms/)
+
+## Languages
+- English: https://clearlydue.com/
+- Español: https://clearlydue.com/es/
+- Català: https://clearlydue.com/ca/
+- Français: https://clearlydue.com/fr/
+- Italiano: https://clearlydue.com/it/
+- Português: https://clearlydue.com/pt/
+- Deutsch: https://clearlydue.com/de/
+
+## Contact
+- hello@clearlydue.com
