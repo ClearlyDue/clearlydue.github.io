@@ -1,0 +1,30 @@
+name: ClearlyDue
+options:
+  bundleIdPrefix: com.clearlydue
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "2.1.0"
+    CURRENT_PROJECT_VERSION: "210"
+targets:
+  ClearlyDue:
+    type: application
+    platform: iOS
+    sources:
+      - path: ClearlyDue
+      - path: ../web
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.clearlydue.app
+        PRODUCT_NAME: ClearlyDue
+        INFOPLIST_FILE: ClearlyDue/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_BITCODE: NO

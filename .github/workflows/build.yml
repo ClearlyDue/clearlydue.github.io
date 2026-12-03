@@ -1,0 +1,236 @@
+name: Build ClearlyDue apps
+
+on:
+  push:
+    branches: [apps]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-linux:
+    name: Desktop · Linux (+ end-to-end test)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - name: End-to-end test of the desktop app
+        run: xvfb-run -a npm test
+      - run: npm run dist:linux
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-linux
+          path: |
+            desktop/dist/ClearlyDue-Linux.AppImage
+            desktop/smoke-desktop.png
+          if-no-files-found: warn
+
+  desktop-mac:
+    name: Desktop · macOS (universal)
+    runs-on: macos-14
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - run: npm run dist:mac
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - name: Check the app signature and architectures
+        run: |
+          APP=$(ls -d dist/mac-universal/*.app | head -1)
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          lipo -archs "$APP/Contents/MacOS/ClearlyDue"
+          ls -la dist/*.dmg
+      - uses: actions/upload-artifact@v4
+        with: { name: desktop-mac, path: desktop/dist/ClearlyDue-Mac.dmg }
+
+  desktop-windows:
+    name: Desktop · Windows
+    runs-on: windows-latest
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - run: npm run dist:win
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - uses: actions/upload-artifact@v4
+        with: { name: desktop-windows, path: desktop/dist/ClearlyDue-Windows-Setup.exe }
+
+  android:
+    name: Android (APK + App Bundle)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - name: Release signing key
+        env:
+          KS: ${{ secrets.CD_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.CD_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "CD_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "CD_KEYSTORE_PASSWORD=$KS_PW" >> "$GITHUB_ENV"
+            echo "Signing in CI with the ClearlyDue release key"
+          else
+            echo "::notice::No release key in this repository's secrets: building unsigned (signed release copy comes from android/signed/)"
+          fi
+      - name: Build
+        run: gradle -p android --no-daemon assembleRelease bundleRelease assembleDebug
+      - name: Collect and verify
+        run: |
+          set -e
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          R=android/app/build/outputs
+          mkdir -p out handoff
+          cp $R/apk/debug/app-debug.apk out/ClearlyDue-Android-test.apk
+          if [ -f $R/apk/release/app-release.apk ]; then
+            cp $R/apk/release/app-release.apk out/ClearlyDue-Android.apk
+            cp $R/bundle/release/app-release.aab out/ClearlyDue-Android.aab
+          else
+            cp $R/apk/release/app-release-unsigned.apk handoff/ClearlyDue-Android-unsigned.apk
+            cp $R/bundle/release/app-release.aab handoff/ClearlyDue-Android-unsigned.aab
+            if [ -f android/signed/ClearlyDue-Android.apk ]; then
+              # use the signed copy only if it is this exact build (same files apart from the signature)
+              if python3 tools/same_apk.py android/signed/ClearlyDue-Android.apk handoff/ClearlyDue-Android-unsigned.apk; then
+                cp android/signed/ClearlyDue-Android.apk out/
+                [ -f android/signed/ClearlyDue-Android.aab ] && cp android/signed/ClearlyDue-Android.aab out/ || true
+              else
+                echo "::warning::android/signed/ClearlyDue-Android.apk is from an older build: sign the new unsigned APK (branch android-unsigned)"
+              fi
+            fi
+          fi
+          if [ -f out/ClearlyDue-Android.apk ]; then "$BT/apksigner" verify --verbose --print-certs out/ClearlyDue-Android.apk | grep -E "Verified|SHA-256|Signer #1 certificate DN"; fi
+          ls -la out handoff
+      - name: Hand off the unsigned build for signing
+        if: ${{ hashFiles('handoff/*') != '' }}
+        run: |
+          cd handoff
+          git init -q -b android-unsigned
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "${GITHUB_SHA}" > SOURCE_COMMIT
+          git add . && git commit -qm "Unsigned Android build of ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" android-unsigned
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: out/ }
+
+  android-test:
+    name: Android · emulator test
+    needs: android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: android, path: out }
+      - name: Pick the APK to test
+        run: |
+          if [ -f out/ClearlyDue-Android.apk ]; then echo "APK=out/ClearlyDue-Android.apk" >> "$GITHUB_ENV"; else echo "APK=out/ClearlyDue-Android-test.apk" >> "$GITHUB_ENV"; fi
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash android/smoke.sh ${{ env.APK }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-test
+          path: |
+            smoke-android.png
+            logcat.txt
+          if-no-files-found: warn
+
+  ios:
+    name: iPhone & iPad (simulator test + unsigned build)
+    runs-on: macos-15
+    defaults: { run: { working-directory: ios } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build for the simulator
+        run: xcodebuild -project ClearlyDue.xcodeproj -target ClearlyDue -configuration Release -sdk iphonesimulator ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/build" build | tail -25
+      - name: Run in the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r in sorted(d, reverse=True) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone')))")
+          echo "Simulator $UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Release-iphonesimulator/ClearlyDue.app
+          xcrun simctl launch "$UDID" com.clearlydue.app
+          sleep 20
+          xcrun simctl io "$UDID" screenshot smoke-ios.png
+          xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'eventMessage CONTAINS "CD_SMOKE"' | tee smoke-ios.log
+          grep -q "CD_SMOKE native signup" smoke-ios.log
+      - name: Build for devices (unsigned)
+        run: |
+          xcodebuild -project ClearlyDue.xcodeproj -target ClearlyDue -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO SYMROOT="$PWD/build" build | tail -5
+          mkdir -p Payload out && cp -R build/Release-iphoneos/ClearlyDue.app Payload/
+          zip -qry out/ClearlyDue-iOS-unsigned.ipa Payload
+          (cd build/Release-iphonesimulator && zip -qry ../../out/ClearlyDue-iOS-Simulator.zip ClearlyDue.app)
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios
+          path: |
+            ios/out/
+            ios/smoke-ios.png
+            ios/smoke-ios.log
+          if-no-files-found: warn
+
+  release:
+    name: Publish release
+    needs: [desktop-linux, desktop-mac, desktop-windows, android, ios]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts }
+      - name: Files
+        run: |
+          mkdir -p files
+          cp artifacts/desktop-linux/dist/ClearlyDue-Linux.AppImage files/ 2>/dev/null || cp artifacts/desktop-linux/ClearlyDue-Linux.AppImage files/
+          cp artifacts/desktop-mac/ClearlyDue-Mac.dmg files/
+          cp artifacts/desktop-windows/ClearlyDue-Windows-Setup.exe files/
+          if [ -f artifacts/android/ClearlyDue-Android.apk ]; then cp artifacts/android/ClearlyDue-Android.apk files/; else echo "::warning::No signed Android APK in this build: the release keeps its current Android file"; fi
+          [ -f artifacts/android/ClearlyDue-Android.aab ] && cp artifacts/android/ClearlyDue-Android.aab files/ || true
+          cp artifacts/ios/out/ClearlyDue-iOS-unsigned.ipa artifacts/ios/out/ClearlyDue-iOS-Simulator.zip files/
+          (cd files && sha256sum * > SHA256SUMS.txt)
+          ls -la files
+          echo "VERSION=$(cat VERSION)" >> "$GITHUB_ENV"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: ClearlyDue ${{ env.VERSION }}
+          make_latest: true
+          body_path: RELEASE_NOTES.md
+          files: files/*

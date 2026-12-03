@@ -1,0 +1,94 @@
+{
+  "name": "clearlydue",
+  "productName": "ClearlyDue",
+  "version": "2.1.0",
+  "description": "See who has paid this month and send friendly payment reminders.",
+  "author": {
+    "name": "ClearlyDue",
+    "email": "hello@clearlydue.com"
+  },
+  "homepage": "https://clearlydue.com",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "copy-web": "node scripts/copy-web.js",
+    "start": "npm run copy-web && electron .",
+    "test": "npm run copy-web && node smoke.test.js",
+    "dist:mac": "npm run copy-web && electron-builder --mac --universal --publish never",
+    "dist:win": "npm run copy-web && electron-builder --win --x64 --publish never",
+    "dist:linux": "npm run copy-web && electron-builder --linux AppImage --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.4.0",
+    "electron-builder": "^25.1.8",
+    "playwright": "^1.49.0"
+  },
+  "build": {
+    "appId": "com.clearlydue.app",
+    "productName": "ClearlyDue",
+    "copyright": "© 2026 ClearlyDue",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "web/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "mac": {
+      "category": "public.app-category.finance",
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "notarize": false,
+      "minimumSystemVersion": "11.0"
+    },
+    "dmg": {
+      "artifactName": "ClearlyDue-Mac.dmg",
+      "title": "ClearlyDue ${version}"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "ClearlyDue-Windows-Setup.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ClearlyDue"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Office",
+      "target": [
+        "AppImage"
+      ],
+      "artifactName": "ClearlyDue-Linux.AppImage",
+      "synopsis": "Know who has paid"
+    },
+    "afterPack": "build/adhoc-sign.js"
+  }
+}

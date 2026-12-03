@@ -1,0 +1,16 @@
+node_modules/
+desktop/dist/
+desktop/web/
+desktop/smoke-desktop.png
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+ios/build/
+ios/out/
+ios/Payload/
+ios/*.xcodeproj/
+*.jks
+*.keystore
+*.p12
+.DS_Store

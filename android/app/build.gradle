@@ -1,0 +1,62 @@
+plugins {
+    id 'com.android.application'
+}
+
+def versionFile = rootProject.file('../VERSION')
+def appVersion = versionFile.exists() ? versionFile.text.trim() : '2.1.0'
+def parts = appVersion.tokenize('.').collect { it as int }
+def keystorePath = System.getenv('CD_KEYSTORE')
+
+android {
+    namespace 'com.clearlydue.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.clearlydue.app'
+        minSdk 24
+        targetSdk 35
+        versionCode parts[0] * 10000 + parts[1] * 100 + parts[2]
+        versionName appVersion
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv('CD_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('CD_KEY_ALIAS') ?: 'clearlydue'
+                keyPassword System.getenv('CD_KEY_PASSWORD') ?: System.getenv('CD_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Signed in CI when the release key is configured; otherwise unsigned (signed afterwards with tools/apksign.py)
+            if (keystorePath) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            // the shared web app (../web in this repository) is bundled as assets/web/...
+            assets.srcDirs += [layout.buildDirectory.dir('generated/webassets').get().asFile]
+        }
+    }
+}
+
+tasks.register('copyWebApp', Copy) {
+    from rootProject.file('../web')
+    into layout.buildDirectory.dir('generated/webassets/web')
+}
+tasks.named('preBuild') { dependsOn 'copyWebApp' }
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+}
