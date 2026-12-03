@@ -26,17 +26,14 @@ jobs:
         run: xvfb-run -a npm test
       - run: npm run dist:linux
       - uses: actions/upload-artifact@v4
+        with: { name: desktop-linux, path: desktop/dist/ClearlyDue-Linux.AppImage }
+      - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: desktop-linux
-          path: |
-            desktop/dist/ClearlyDue-Linux.AppImage
-            desktop/smoke-desktop.png
-          if-no-files-found: warn
+        with: { name: desktop-test, path: desktop/smoke-desktop.png, if-no-files-found: warn }
 
   desktop-mac:
     name: Desktop · macOS (universal)
-    runs-on: macos-14
+    runs-on: macos-15
     defaults: { run: { working-directory: desktop } }
     steps:
       - uses: actions/checkout@v4
@@ -195,11 +192,12 @@ jobs:
           (cd build/Release-iphonesimulator && zip -qry ../../out/ClearlyDue-iOS-Simulator.zip ClearlyDue.app)
           ls -la out
       - uses: actions/upload-artifact@v4
+        with: { name: ios, path: ios/out/ }
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios
+          name: ios-test
           path: |
-            ios/out/
             ios/smoke-ios.png
             ios/smoke-ios.log
           if-no-files-found: warn
@@ -214,16 +212,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: artifacts }
+        with: { path: artifacts, pattern: "{desktop-linux,desktop-mac,desktop-windows,android,ios}", merge-multiple: false }
       - name: Files
         run: |
           mkdir -p files
-          cp artifacts/desktop-linux/dist/ClearlyDue-Linux.AppImage files/ 2>/dev/null || cp artifacts/desktop-linux/ClearlyDue-Linux.AppImage files/
+          cp artifacts/desktop-linux/ClearlyDue-Linux.AppImage files/
           cp artifacts/desktop-mac/ClearlyDue-Mac.dmg files/
           cp artifacts/desktop-windows/ClearlyDue-Windows-Setup.exe files/
           if [ -f artifacts/android/ClearlyDue-Android.apk ]; then cp artifacts/android/ClearlyDue-Android.apk files/; else echo "::warning::No signed Android APK in this build: the release keeps its current Android file"; fi
           [ -f artifacts/android/ClearlyDue-Android.aab ] && cp artifacts/android/ClearlyDue-Android.aab files/ || true
-          cp artifacts/ios/out/ClearlyDue-iOS-unsigned.ipa artifacts/ios/out/ClearlyDue-iOS-Simulator.zip files/
+          cp artifacts/ios/ClearlyDue-iOS-unsigned.ipa artifacts/ios/ClearlyDue-iOS-Simulator.zip files/
           (cd files && sha256sum * > SHA256SUMS.txt)
           ls -la files
           echo "VERSION=$(cat VERSION)" >> "$GITHUB_ENV"
@@ -234,3 +232,25 @@ jobs:
           make_latest: true
           body_path: RELEASE_NOTES.md
           files: files/*
+
+  report:
+    name: Test screenshots → ci-results branch
+    needs: [desktop-linux, android-test, ios]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: r, pattern: "*-test" }
+        continue-on-error: true
+      - name: Publish test screenshots and logs
+        run: |
+          mkdir -p r && cd r
+          find . -type f | sort
+          git init -q -b ci-results
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          printf '%s\n' "run ${GITHUB_RUN_ID} of ${GITHUB_SHA}" "desktop-linux: ${{ needs.desktop-linux.result }}" "android-test: ${{ needs.android-test.result }}" "ios: ${{ needs.ios.result }}" > RESULTS.txt
+          git add -A && git commit -qm "Test results of ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ci-results

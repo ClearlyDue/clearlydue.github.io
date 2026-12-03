@@ -33,6 +33,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
+            vcsInfo { include false }
             // Signed in CI when the release key is configured; otherwise unsigned (signed afterwards with tools/apksign.py)
             if (keystorePath) signingConfig signingConfigs.release
         }
