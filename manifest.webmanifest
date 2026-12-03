@@ -2,8 +2,15 @@
  "name": "ClearlyDue",
  "short_name": "ClearlyDue",
  "description": "See who has paid this month, send friendly WhatsApp reminders in one tap and keep packs and receipts in order. Free during early access.",
+ "id": "/app/",
  "start_url": "/app/",
  "scope": "/",
+ "lang": "en",
+ "categories": [
+  "finance",
+  "productivity",
+  "education"
+ ],
  "display": "standalone",
  "background_color": "#FBF8F3",
  "theme_color": "#0F7A50",

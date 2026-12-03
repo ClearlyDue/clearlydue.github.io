@@ -11,6 +11,7 @@ ClearlyDue is a payment tracker for private tutors, music and language teachers,
 - [/for-language-teachers/](https://clearlydue.com/for-language-teachers/)
 - [/for-coaches-and-trainers/](https://clearlydue.com/for-coaches-and-trainers/)
 - [/founding-members/](https://clearlydue.com/founding-members/)
+- [/download/](https://clearlydue.com/download/)
 - [/privacy/](https://clearlydue.com/privacy/)
 - [/terms/](https://clearlydue.com/terms/)
 
