@@ -41,16 +41,20 @@ final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDeleg
         web.load(URLRequest(url: Self.start))
     }
 
+    /// URL.path drops a trailing slash ("/app/" -> "/app"); URLComponents keeps it.
+    static func pathOf(_ url: URL) -> String { URLComponents(url: url, resolvingAgainstBaseURL: false)?.path ?? url.path }
+
     // MARK: links: app pages stay inside, everything else opens in Safari, WhatsApp or Mail
     private func openOutside(_ url: URL) {
         var target = url
-        if url.scheme == "app" { target = URL(string: Self.site + url.path + (url.query.map { "?" + $0 } ?? "") + (url.fragment.map { "#" + $0 } ?? "")) ?? url }
+        if url.scheme == "app" { target = URL(string: Self.site + Self.pathOf(url) + (url.query.map { "?" + $0 } ?? "") + (url.fragment.map { "#" + $0 } ?? "")) ?? url }
         UIApplication.shared.open(target, options: [:], completionHandler: nil)
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.cancel) }
-        if url.scheme == "app" && (url.path.hasPrefix("/app/") || url.path.hasPrefix("/assets/")) { return decisionHandler(.allow) }
+        let path = Self.pathOf(url)
+        if url.scheme == "app" && (path == "/app" || path.hasPrefix("/app/") || path.hasPrefix("/assets/")) { return decisionHandler(.allow) }
         if url.scheme == "about" || url.scheme == "blob" || url.scheme == "data" { return decisionHandler(.allow) }
         openOutside(url)
         decisionHandler(.cancel)
@@ -127,9 +131,11 @@ final class BundleSchemeHandler: NSObject, WKURLSchemeHandler {
 
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         guard let url = task.request.url else { return task.didFailWithError(URLError(.badURL)) }
-        var path = url.path
+        var path = WebViewController.pathOf(url)
         if path.isEmpty || path.hasSuffix("/") { path += "index.html" }
-        let file = root.appendingPathComponent(String(path.drop(while: { $0 == "/" }))).standardizedFileURL
+        var file = root.appendingPathComponent(String(path.drop(while: { $0 == "/" }))).standardizedFileURL
+        var isDir: ObjCBool = false
+        if FileManager.default.fileExists(atPath: file.path, isDirectory: &isDir), isDir.boolValue { file = file.appendingPathComponent("index.html") }
         guard file.path.hasPrefix(root.standardizedFileURL.path), let data = try? Data(contentsOf: file) else {
             let r = HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/plain"])!
             task.didReceive(r); task.didReceive(Data()); task.didFinish(); return
