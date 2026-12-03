@@ -33,7 +33,7 @@ jobs:
 
   desktop-mac:
     name: Desktop · macOS (universal)
-    runs-on: macos-15
+    runs-on: macos-15-intel
     defaults: { run: { working-directory: desktop } }
     steps:
       - uses: actions/checkout@v4
@@ -164,7 +164,7 @@ jobs:
 
   ios:
     name: iPhone & iPad (simulator test + unsigned build)
-    runs-on: macos-15
+    runs-on: macos-15-intel
     defaults: { run: { working-directory: ios } }
     steps:
       - uses: actions/checkout@v4
