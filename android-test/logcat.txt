@@ -1,0 +1,2 @@
+--------- beginning of main
+12-03 18:20:27.948  3011  3011 I ClearlyDue: CD_SMOKE "native signup"
