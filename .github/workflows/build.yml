@@ -90,7 +90,7 @@ jobs:
   desktop-mac-arm:
     name: Desktop · macOS on Apple silicon (packaged-app test)
     needs: desktop-mac
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 30
     continue-on-error: true
     defaults: { run: { working-directory: desktop } }
