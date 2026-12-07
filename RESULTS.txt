@@ -1,0 +1,6 @@
+run 47786821495 of a8ea136092f4a1ceeb4dfe1edd02b08b9c2d3742
+desktop-linux: success
+desktop-mac (Intel, packaged app): success
+desktop-mac-arm (Apple silicon): abandoned
+android-test: success
+ios: success

@@ -1,0 +1,4 @@
+getpwuid_r did not find a match for uid 501
+Timestamp               Ty Process[PID:TID]
+2026-12-07 09:18:48.984 Df ClearlyDue[10139:9353] (Foundation) CD_SMOKE native signup
+2026-12-07 09:19:12.397 Df log[12641:0] [com.apple.log:] log run noninteractively, parent: 4993 (launchd_sim), args: 'log' 'show' '--last' '5m' '--style' 'compact' '--predicate' 'eventMessage CONTAINS "CD_SMOKE"'
