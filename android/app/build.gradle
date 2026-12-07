@@ -3,7 +3,7 @@ plugins {
 }
 
 def versionFile = rootProject.file('../VERSION')
-def appVersion = versionFile.exists() ? versionFile.text.trim() : '2.1.0'
+def appVersion = versionFile.exists() ? versionFile.text.trim() : '2.1.1'
 def parts = appVersion.tokenize('.').collect { it as int }
 def keystorePath = System.getenv('CD_KEYSTORE')
 

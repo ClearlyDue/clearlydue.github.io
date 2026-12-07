@@ -1,11 +1,16 @@
-// End-to-end smoke test of the packaged desktop app (run on Linux CI with xvfb): node smoke.test.js
+// End-to-end smoke test of the desktop app: node smoke.test.js (Linux CI with xvfb, from source)
+// or CD_APP_EXEC=/Applications/ClearlyDue.app/Contents/MacOS/ClearlyDue node smoke.test.js (the packaged app, macOS CI)
 const { _electron: electron } = require('playwright');
 const fs = require('fs'), os = require('os'), path = require('path');
 let ok = 0, fail = 0;
 const check = (name, cond, detail) => { if (cond) ok++; else { fail++; console.log('FAIL', name, detail || ''); } };
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'cd-smoke-'));
 const USER = fs.mkdtempSync(path.join(os.tmpdir(), 'cd-user-'));
-const launch = () => electron.launch({ args: [path.join(__dirname, 'main.js'), '--user-data-dir=' + USER, '--no-sandbox'], env: { ...process.env, CD_TEST_DIR: TMP } });
+const EXEC = process.env.CD_APP_EXEC || '';
+const PLATFORM = { darwin: 'mac', win32: 'windows', linux: 'linux' }[process.platform];
+const launch = () => EXEC
+  ? electron.launch({ executablePath: EXEC, args: ['--user-data-dir=' + USER], env: { ...process.env, CD_TEST_DIR: TMP }, timeout: 60000 })
+  : electron.launch({ args: [path.join(__dirname, 'main.js'), '--user-data-dir=' + USER, '--no-sandbox'], env: { ...process.env, CD_TEST_DIR: TMP } });
 const read = f => { try { return fs.readFileSync(path.join(TMP, f), 'utf8'); } catch (e) { return ''; } };
 
 (async () => {
@@ -14,7 +19,7 @@ const read = f => { try { return fs.readFileSync(path.join(TMP, f), 'utf8'); } c
   const errs = []; w.on('pageerror', e => errs.push(String(e)));
   await w.waitForSelector('#su-name', { timeout: 20000 });
   check('opens on sign-up', w.url().startsWith('app://clearlydue/app/'), w.url());
-  check('bridge available', await w.evaluate(() => window.ClearlyDueNative && window.ClearlyDueNative.platform) === 'linux');
+  check('bridge available', await w.evaluate(() => window.ClearlyDueNative && window.ClearlyDueNative.platform) === PLATFORM, PLATFORM);
   check('native class', await w.evaluate(() => document.documentElement.classList.contains('native')));
   check('font served', (await w.evaluate(() => fetch('/assets/poppins-700.woff').then(r => r.status))) === 200);
   await w.click('a[href*="privacy"]');
@@ -48,6 +53,6 @@ const read = f => { try { return fs.readFileSync(path.join(TMP, f), 'utf8'); } c
   await w.waitForSelector('.rows .row', { timeout: 20000 });
   check('data kept after restart', await w.locator('.rows .row').count() === 4);
   await app.close();
-  console.log(`desktop smoke: ${ok} passed, ${fail} failed`);
+  console.log(`desktop smoke (${EXEC ? 'packaged app' : 'source'}, ${process.platform} ${process.arch}): ${ok} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

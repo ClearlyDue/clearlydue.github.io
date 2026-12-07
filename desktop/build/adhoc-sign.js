@@ -4,6 +4,7 @@ const { execFileSync } = require('child_process');
 const path = require('path');
 exports.default = async function (ctx) {
   if (ctx.electronPlatformName !== 'darwin') return;
+  if (process.env.CSC_LINK) return; // a Developer ID certificate is configured: electron-builder signs and notarises instead
   if (ctx.arch !== 4) return; // electron-builder Arch.universal: sign only the merged app
   const app = path.join(ctx.appOutDir, ctx.packager.appInfo.productFilename + '.app');
   execFileSync('codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'inherit' });

@@ -30,6 +30,12 @@ Every app has the same features as [clearlydue.com/app](https://clearlydue.com/a
 ## Updating the web app
 From the website repository: `node build.js && tools/sync_apps.sh <path-to-this-repo>`, then commit and push.
 
+## Mac: first launch and notarisation
+- Until the app is notarised by Apple, macOS stops a downloaded copy once. On macOS 15 and later: System Settings → Privacy & Security → Open Anyway. If it says "is damaged": `xattr -dr com.apple.quarantine /Applications/ClearlyDue.app`.
+- `tools/install-mac.sh` (published as https://clearlydue.com/install/mac.sh) installs the latest release with `curl`, checks the SHA-256 checksum and opens the app without these warnings. CI tests it on every build.
+- CI installs the packaged app from the disk image and runs the end-to-end test on an Intel Mac and on an Apple silicon Mac.
+- Notarisation is automatic once these Actions secrets exist (Apple Developer Program, about 99 USD a year, possible as an individual): `MAC_CERT_P12_B64` (Developer ID Application certificate, .p12 in base64), `MAC_CERT_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`.
+
 ## Store releases (after the company is registered)
 - Google Play: upload `ClearlyDue-Android.aab` (Play App Signing).
 - App Store: Apple Developer Program account, set the team in `ios/project.yml`, archive in Xcode.

@@ -32,7 +32,7 @@ jobs:
         with: { name: desktop-test, path: desktop/smoke-desktop.png, if-no-files-found: warn }
 
   desktop-mac:
-    name: Desktop · macOS (universal)
+    name: Desktop · macOS (universal, packaged-app test on Intel)
     runs-on: macos-15-intel
     defaults: { run: { working-directory: desktop } }
     steps:
@@ -40,16 +40,82 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm install --no-audit --no-fund
+      - name: Signing mode
+        env: { CERT: "${{ secrets.MAC_CERT_P12_B64 }}" }
+        run: |
+          if [ -n "$CERT" ]; then
+            node -e "const f='package.json',p=require('./'+f);delete p.build.mac.identity;p.build.mac.hardenedRuntime=true;p.build.mac.notarize=true;require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+            echo "::notice::Signing with the Developer ID certificate and notarising with Apple"
+          else
+            echo "::notice::No Apple Developer ID certificate in the secrets: ad-hoc signature (people confirm once in Privacy & Security, or use the Terminal installer)"
+          fi
       - run: npm run dist:mac
-        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.MAC_CERT_P12_B64 != '' && 'true' || 'false' }}
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_B64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       - name: Check the app signature and architectures
         run: |
           APP=$(ls -d dist/mac-universal/*.app | head -1)
           codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv "$APP" 2>&1 | grep -E "Signature|TeamIdentifier|Authority" || true
           lipo -archs "$APP/Contents/MacOS/ClearlyDue"
           ls -la dist/*.dmg
+      - name: Install from the disk image and run the end-to-end test on the packaged app
+        run: |
+          hdiutil attach dist/ClearlyDue-Mac.dmg -nobrowse -readonly -mountpoint /tmp/cdmnt
+          ditto /tmp/cdmnt/ClearlyDue.app /Applications/ClearlyDue.app
+          hdiutil detach /tmp/cdmnt
+          codesign --verify --deep --strict --verbose=2 /Applications/ClearlyDue.app
+          spctl --assess --type execute -vv /Applications/ClearlyDue.app || echo "::notice::Gatekeeper does not accept the app without notarisation (expected for the ad-hoc build)"
+          CD_APP_EXEC=/Applications/ClearlyDue.app/Contents/MacOS/ClearlyDue node smoke.test.js
+          cp smoke-desktop.png smoke-mac-intel.png
+      - name: Test the Terminal installer (curl … | bash) with this build
+        run: |
+          mkdir -p /tmp/rel && cp dist/ClearlyDue-Mac.dmg /tmp/rel/ && (cd /tmp/rel && shasum -a 256 ClearlyDue-Mac.dmg > SHA256SUMS.txt)
+          rm -rf /Applications/ClearlyDue.app
+          CLEARLYDUE_RELEASE_URL=file:///tmp/rel CLEARLYDUE_NO_OPEN=1 bash ../tools/install-mac.sh
+          test -x /Applications/ClearlyDue.app/Contents/MacOS/ClearlyDue
+          if xattr -l /Applications/ClearlyDue.app | grep -q com.apple.quarantine; then echo "::error::installed app is quarantined"; exit 1; fi
+          echo "installer OK"
       - uses: actions/upload-artifact@v4
         with: { name: desktop-mac, path: desktop/dist/ClearlyDue-Mac.dmg }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: desktop-mac-test, path: desktop/smoke-mac-intel.png, if-no-files-found: warn }
+
+  desktop-mac-arm:
+    name: Desktop · macOS on Apple silicon (packaged-app test)
+    needs: desktop-mac
+    runs-on: macos-14
+    timeout-minutes: 30
+    continue-on-error: true
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with: { name: desktop-mac, path: desktop/dl }
+      - name: Install like a browser download and run the end-to-end test
+        run: |
+          uname -m; sw_vers
+          xattr -w com.apple.quarantine "0083;$(printf %x $(date +%s));Safari;" dl/ClearlyDue-Mac.dmg
+          hdiutil attach dl/ClearlyDue-Mac.dmg -nobrowse -readonly -mountpoint /tmp/cdmnt
+          ditto /tmp/cdmnt/ClearlyDue.app /Applications/ClearlyDue.app
+          hdiutil detach /tmp/cdmnt
+          codesign --verify --deep --strict --verbose=2 /Applications/ClearlyDue.app
+          (syspolicy_check distribution /Applications/ClearlyDue.app 2>&1 || true) | head -20
+          xattr -dr com.apple.quarantine /Applications/ClearlyDue.app
+          CD_APP_EXEC=/Applications/ClearlyDue.app/Contents/MacOS/ClearlyDue node smoke.test.js
+          cp smoke-desktop.png smoke-mac-arm.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: desktop-mac-arm-test, path: desktop/smoke-mac-arm.png, if-no-files-found: warn }
 
   desktop-windows:
     name: Desktop · Windows
@@ -224,7 +290,8 @@ jobs:
           cp artifacts/desktop-linux/ClearlyDue-Linux.AppImage files/
           cp artifacts/desktop-mac/ClearlyDue-Mac.dmg files/
           cp artifacts/desktop-windows/ClearlyDue-Windows-Setup.exe files/
-          if [ -f artifacts/android/ClearlyDue-Android.apk ]; then cp artifacts/android/ClearlyDue-Android.apk files/; else echo "::warning::No signed Android APK in this build: the release keeps its current Android file"; fi
+          if [ -f artifacts/android/ClearlyDue-Android.apk ]; then cp artifacts/android/ClearlyDue-Android.apk files/
+          else echo "::error::No signed Android APK for this version. Sign the build on branch android-unsigned and commit it to android/signed/ (or add the keystore secrets). Nothing was published, so the download links keep pointing to the previous complete release."; exit 1; fi
           [ -f artifacts/android/ClearlyDue-Android.aab ] && cp artifacts/android/ClearlyDue-Android.aab files/ || true
           cp artifacts/ios/ClearlyDue-iOS-unsigned.ipa artifacts/ios/ClearlyDue-iOS-Simulator.zip files/
           (cd files && sha256sum * > SHA256SUMS.txt)
@@ -240,7 +307,7 @@ jobs:
 
   report:
     name: Test screenshots → ci-results branch
-    needs: [desktop-linux, android-test, ios]
+    needs: [desktop-linux, desktop-mac, desktop-mac-arm, android-test, ios]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -256,6 +323,6 @@ jobs:
           git init -q -b ci-results
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          printf '%s\n' "run ${GITHUB_RUN_ID} of ${GITHUB_SHA}" "desktop-linux: ${{ needs.desktop-linux.result }}" "android-test: ${{ needs.android-test.result }}" "ios: ${{ needs.ios.result }}" > RESULTS.txt
+          printf '%s\n' "run ${GITHUB_RUN_ID} of ${GITHUB_SHA}" "desktop-linux: ${{ needs.desktop-linux.result }}" "desktop-mac (Intel, packaged app): ${{ needs.desktop-mac.result }}" "desktop-mac-arm (Apple silicon): ${{ needs.desktop-mac-arm.result }}" "android-test: ${{ needs.android-test.result }}" "ios: ${{ needs.ios.result }}" > RESULTS.txt
           git add -A && git commit -qm "Test results of ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ci-results
