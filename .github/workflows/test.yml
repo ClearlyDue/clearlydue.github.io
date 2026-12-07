@@ -1,0 +1,26 @@
+name: Test the website and the app
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Pages (computer + phone) and app end to end
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "playwright>=1.49,<2" && python -m playwright install --with-deps chromium
+      - name: Serve the site
+        run: (python3 -m http.server 8765 > /tmp/http.log 2>&1 &) && sleep 1
+      - name: Every page on a computer and a phone
+        run: python3 tests/pages.py http://localhost:8765
+      - name: The app, every screen, web and installed-app modes, three time zones
+        run: python3 tests/e2e_app.py http://localhost:8765

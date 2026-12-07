@@ -1,5 +1,5 @@
-/* ClearlyDue 2.1.0: keeps the app working offline. Website pages are always loaded from the network. */
-const CACHE = 'clearlydue-2.1.0';
+/* ClearlyDue 2.1.1: keeps the app working offline. Website pages are always loaded from the network. */
+const CACHE = 'clearlydue-2.1.1';
 const CORE = ['/app/', '/assets/poppins-700.woff', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/favicon.svg', '/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
